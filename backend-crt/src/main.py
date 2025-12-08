@@ -18,12 +18,25 @@ import operator
 import nltk
 
 from .db.post import add_post, save_links, get_post, get_all_post, remove_post, update_post
+from .serp_analysis import (
+    SpacySerpAnalyzer,
+    HeadingScorer,
+    RelatedSearchAnalyzer,
+    SpaceSerpAPI
+)
 
 
 
 # Load env
-load_dotenv() 
+load_dotenv()
 SERPAPI_KEY = os.getenv('SERPAPI_KEY')
+SPACESERP_API_KEY = os.getenv('SPACESERP_API_KEY')
+
+# Initialize SERP analyzers
+spacy_analyzer = SpacySerpAnalyzer()
+heading_scorer = HeadingScorer()
+related_search_analyzer = RelatedSearchAnalyzer()
+spaceserp_client = SpaceSerpAPI(api_key=SPACESERP_API_KEY)
 
 app = FastAPI()
 
@@ -266,7 +279,7 @@ def _scrape_article(link, lang):
 
 def _getTopKeywords(allKeywords):
     MAX_KEYWORD = 15
-    
+
     topKeywords = {}
     for word_dict in allKeywords:
         # if word_dict['word'] is tuple, convert it to string
@@ -275,7 +288,7 @@ def _getTopKeywords(allKeywords):
             _word = ' '.join(word_dict['word'])
 
         word = _word.lower()
-        
+
         if word in topKeywords:
             topKeywords[word] += word_dict['frequency']
         else:
@@ -284,3 +297,197 @@ def _getTopKeywords(allKeywords):
     # sort the dictionary by the frequency in descending order and get the first 10 items
     sorted_topKeywords = sorted(topKeywords.items(), key=operator.itemgetter(1), reverse=True)[:MAX_KEYWORD]
     return sorted_topKeywords
+
+
+# ========================================
+# NEW SERP ANALYSIS ENDPOINTS
+# ========================================
+
+@app.post('/analyze/entities/{post_id}')
+async def analyze_entities(post_id: str):
+    """
+    Extract entities (nouns, adjectives, verbs, named entities) from scraped content
+    """
+    post = get_post(post_id)
+
+    if not post.links_scrape_result:
+        return {
+            "status": "error",
+            "message": "No scraped content available. Please scrape links first."
+        }
+
+    # Extract all content texts
+    contents = []
+    for content_info in post.links_scrape_result.get('contentInfo', []):
+        # We'll use title and combine with any available text
+        title = content_info.get('title', '')
+        if title:
+            contents.append(title)
+
+    # Analyze with Spacy
+    analysis_result = spacy_analyzer.analyze_multiple_contents(contents)
+
+    # Update post with analysis result
+    current_serp_analysis = post.serp_analysis_result or {}
+    current_serp_analysis['entities'] = analysis_result
+
+    update_post(post_id, {
+        "serp_analysis_result": current_serp_analysis
+    })
+
+    return {
+        "status": "success",
+        "data": analysis_result
+    }
+
+
+@app.post('/analyze/headings/{post_id}')
+async def analyze_headings(post_id: str):
+    """
+    Score headings for relevance using semantic similarity
+    """
+    post = get_post(post_id)
+
+    if not post.links_scrape_result:
+        return {
+            "status": "error",
+            "message": "No scraped content available. Please scrape links first."
+        }
+
+    keyword = post.title
+    all_headings = []
+
+    # Extract all headings from scraped content
+    for content_info in post.links_scrape_result.get('contentInfo', []):
+        headings = content_info.get('headings', [])
+        for heading in headings:
+            all_headings.append(heading.get('text', ''))
+
+    # Score headings
+    scored_headings = heading_scorer.score_headings(keyword, all_headings)
+
+    # Update post with analysis result
+    current_serp_analysis = post.serp_analysis_result or {}
+    current_serp_analysis['headings'] = {
+        "keyword": keyword,
+        "scored_headings": scored_headings,
+        "total_headings": len(all_headings)
+    }
+
+    update_post(post_id, {
+        "serp_analysis_result": current_serp_analysis
+    })
+
+    return {
+        "status": "success",
+        "data": current_serp_analysis['headings']
+    }
+
+
+@app.post('/analyze/related-searches/{post_id}')
+async def analyze_related_searches(post_id: str):
+    """
+    Cluster related searches using semantic analysis
+    """
+    post = get_post(post_id)
+
+    if not post.search_result:
+        return {
+            "status": "error",
+            "message": "No search results available."
+        }
+
+    # Extract related searches from SERP result
+    related_searches = []
+
+    # Get related searches from SerpAPI result
+    if 'related_searches' in post.search_result:
+        for item in post.search_result['related_searches']:
+            if 'query' in item:
+                related_searches.append(item['query'])
+
+    # Get autocomplete suggestions
+    if 'autocomplete' in post.search_result:
+        for suggestion in post.search_result['autocomplete']:
+            if 'value' in suggestion:
+                related_searches.append(suggestion['value'])
+
+    if not related_searches:
+        return {
+            "status": "error",
+            "message": "No related searches found in SERP results."
+        }
+
+    # Cluster related searches
+    cluster_result = related_search_analyzer.cluster_searches(related_searches)
+
+    # Update post with analysis result
+    current_serp_analysis = post.serp_analysis_result or {}
+    current_serp_analysis['related_searches'] = cluster_result
+
+    update_post(post_id, {
+        "serp_analysis_result": current_serp_analysis
+    })
+
+    return {
+        "status": "success",
+        "data": cluster_result
+    }
+
+
+@app.get('/analyze/full/{post_id}')
+async def full_analysis(post_id: str):
+    """
+    Perform full SERP analysis including entities, headings, and related searches
+    """
+    # Run all analyses
+    entities_result = await analyze_entities(post_id)
+    headings_result = await analyze_headings(post_id)
+    related_result = await analyze_related_searches(post_id)
+
+    # Get updated post
+    post = get_post(post_id)
+
+    return {
+        "status": "success",
+        "data": post.serp_analysis_result
+    }
+
+
+@app.post('/spaceserp/search')
+async def spaceserp_search(search_data: dict):
+    """
+    Search using SpaceSERP API as alternative to SerpAPI
+
+    Example body:
+    {
+        "keyword": "content marketing",
+        "hl": "en",
+        "gl": "us"
+    }
+    """
+    keyword = search_data.get('keyword', '')
+
+    if not keyword:
+        return {
+            "status": "error",
+            "message": "Keyword is required"
+        }
+
+    # Perform SpaceSERP search
+    result = await spaceserp_client.search(
+        query=keyword,
+        hl=search_data.get('hl', 'en'),
+        gl=search_data.get('gl', 'us')
+    )
+
+    if 'error' in result:
+        return {
+            "status": "error",
+            "message": result['error']
+        }
+
+    return {
+        "status": "success",
+        "data": result
+    }

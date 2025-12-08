@@ -12,6 +12,7 @@ class Post(SQLModel, table=True):
     search_result: dict = Field(sa_column=Column(JSON))
     choosen_links: dict = Field(sa_column=Column(JSON))
     links_scrape_result: dict = Field(sa_column=Column(JSON))
+    serp_analysis_result: dict = Field(default=None, sa_column=Column(JSON))
     createdAt: datetime = Field(default_factory=datetime.utcnow)
     updatedAt: datetime = Field(default_factory=datetime.utcnow)
 
