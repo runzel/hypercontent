@@ -18,6 +18,7 @@ import operator
 import nltk
 
 from .db.post import add_post, save_links, get_post, get_all_post, remove_post, update_post
+from .services.keyword_research import KeywordResearchService
 
 
 
@@ -44,6 +45,10 @@ app.add_middleware(
 
 nltk.download('punkt')
 nltk.download('stopwords')
+nltk.download('punkt_tab')
+
+# Initialize keyword research service
+keyword_service = KeywordResearchService()
 
 # API Routes
 @app.get("/")
@@ -262,6 +267,7 @@ def _scrape_article(link, lang):
         "keywords": keywords,
         "title": content_title,
         "headings": headings,
+        "content": content  # Store full content for keyword analysis
     }
 
 def _getTopKeywords(allKeywords):
@@ -284,3 +290,94 @@ def _getTopKeywords(allKeywords):
     # sort the dictionary by the frequency in descending order and get the first 10 items
     sorted_topKeywords = sorted(topKeywords.items(), key=operator.itemgetter(1), reverse=True)[:MAX_KEYWORD]
     return sorted_topKeywords
+
+@app.get('/keyword-research/{post_id}')
+async def getKeywordResearch(post_id: str):
+    """
+    Get comprehensive keyword research including:
+    - LSI keywords
+    - Co-occurring keywords
+    - Question-based keywords
+    - Related keywords
+    - Keyword difficulty analysis
+    """
+    post = get_post(post_id)
+
+    # Return early if keyword research already exists
+    if hasattr(post, 'keyword_research') and post.keyword_research:
+        return {
+            "status": "success",
+            "data": post.keyword_research
+        }
+
+    # Get primary keyword from post title
+    primary_keyword = post.title
+
+    # Get autocomplete suggestions from search result
+    autocomplete_suggestions = []
+    if post.search_result and 'autocomplete' in post.search_result:
+        autocomplete_suggestions = [
+            item.get('value', '')
+            for item in post.search_result['autocomplete']
+        ]
+
+    # Get content from scraped articles
+    content_list = []
+    if post.links_scrape_result and 'contentInfo' in post.links_scrape_result:
+        for article in post.links_scrape_result['contentInfo']:
+            # Use full content if available, otherwise use headings
+            if 'content' in article and article['content']:
+                content_list.append(article['content'])
+            else:
+                # Fallback to headings for older data
+                heading_text = ' '.join([h['text'] for h in article.get('headings', [])])
+                if heading_text:
+                    content_list.append(heading_text)
+
+    # If we don't have content yet, scrape first
+    if not content_list:
+        return {
+            "status": "error",
+            "message": "Please scrape competitor content first"
+        }
+
+    # Get comprehensive keyword research
+    keyword_research = keyword_service.get_secondary_keywords_comprehensive(
+        primary_keyword=primary_keyword,
+        content_list=content_list,
+        autocomplete_suggestions=autocomplete_suggestions,
+        include_metrics=False  # Set to True if API credentials are configured
+    )
+
+    # Save to database
+    update_post(post_id, {
+        "keyword_research": keyword_research
+    })
+
+    return {
+        "status": "success",
+        "data": keyword_research
+    }
+
+@app.post('/keyword-analyze/')
+def analyzeKeywords(data: dict):
+    """
+    Analyze specific keywords for metrics
+    Endpoint for on-demand keyword analysis
+    """
+    keywords = data.get('keywords', [])
+    location = data.get('location', 'United States')
+
+    if not keywords:
+        return {
+            "status": "error",
+            "message": "No keywords provided"
+        }
+
+    # Get keyword metrics
+    metrics = keyword_service.get_keyword_metrics_dataforseo(keywords, location)
+
+    return {
+        "status": "success",
+        "data": metrics
+    }

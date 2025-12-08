@@ -7,6 +7,19 @@ Watch [Demo Video at Youtube](https://www.youtube.com/watch?v=HL9sPYXd1Ws&t=115s
 
 Using this tool, you'll get relevant information regarding specific keyword searches and hints on what other top-ranking results did with their article/page.
 
+## ✨ New: Advanced Keyword Research Features
+
+ContentSwift now includes comprehensive keyword research and secondary keyword analysis capabilities:
+
+- **LSI Keywords** - Discover semantically related terms using TF-IDF analysis
+- **Co-occurring Keywords** - Find terms that frequently appear near your primary keyword
+- **Question Keywords** - Identify question-based search queries from Google autocomplete
+- **Related Keywords** - Get suggestions from "Related Searches" and "People Also Ask"
+- **Keyword Difficulty Analysis** - Understand competitive landscape before writing
+- **Keyword Metrics** (optional) - Access search volume and CPC data with DataForSEO integration
+
+See [KEYWORD_RESEARCH_FEATURES.md](./KEYWORD_RESEARCH_FEATURES.md) for detailed documentation.
+
 ![sample content optimization tool - ContentSwift](/assets/sample-content-optimization-tool.webp)
 
 > Right now we're focusing on Google SERP only

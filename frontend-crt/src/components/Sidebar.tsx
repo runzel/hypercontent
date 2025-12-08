@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Terms from "./Terms";
 import Outline from "./Outline";
+import KeywordResearch from "./KeywordResearch";
 
 
 export default function Sidebar({
@@ -38,22 +39,27 @@ export default function Sidebar({
     return (
         <section className="ml-5 w-3/12 bg-gray-100 p-5">
 
-        <section className="flex space-x-4 border-b-2 pb-3">
+        <section className="flex space-x-4 border-b-2 pb-3 overflow-x-auto">
             {/* <p>Terms</p> */}
-            <p onClick={() => {setMenu('terms')}} 
+            <p onClick={() => {setMenu('terms')}}
                 className={`
-                    cursor-pointer hover:text-emerald-500 
-                    ${menu === 'terms' ? 'text-emerald-700 border-b-2 border-b-emerald-700' : ''}   
+                    cursor-pointer hover:text-emerald-500 whitespace-nowrap
+                    ${menu === 'terms' ? 'text-emerald-700 border-b-2 border-b-emerald-700' : ''}
                 `}>Terms</p>
-            <p onClick={() => {setMenu('research')}} 
+            <p onClick={() => {setMenu('keywords')}}
                 className={`
-                    cursor-pointer hover:text-emerald-500 
+                    cursor-pointer hover:text-emerald-500 whitespace-nowrap
+                    ${menu === 'keywords' ? 'text-emerald-700 border-b-2 border-b-emerald-700' : ''}
+                `}>Keywords</p>
+            <p onClick={() => {setMenu('research')}}
+                className={`
+                    cursor-pointer hover:text-emerald-500 whitespace-nowrap
                     ${menu === 'research' ? 'text-emerald-700 border-b-2 border-b-emerald-700' : ''}
                 `}>
                     Research</p>
-            <p onClick={() => {setMenu('outline')}} 
+            <p onClick={() => {setMenu('outline')}}
                 className={`
-                    cursor-pointer hover:text-emerald-500 
+                    cursor-pointer hover:text-emerald-500 whitespace-nowrap
                     ${menu === 'outline' ? 'text-emerald-700 border-b-2 border-b-emerald-700' : ''}
                 `}>Outline</p>
         </section>
@@ -165,9 +171,15 @@ export default function Sidebar({
             menu == 'terms' && (
                 <>
                 {
-                    loading ?  <p>Loading ... (Up to 1 minutes) </p> : <Terms result={result} />                    
+                    loading ?  <p>Loading ... (Up to 1 minutes) </p> : <Terms result={result} />
                 }
                 </>
+            )
+        }
+
+        {
+            menu == 'keywords' && (
+                <KeywordResearch id={id} />
             )
         }
 
@@ -175,7 +187,7 @@ export default function Sidebar({
             menu == 'outline' && (
                 <>
                 {
-                    loading ?  <p>Loading ... (Up to 1 minutes)</p> : <Outline result={result} />                    
+                    loading ?  <p>Loading ... (Up to 1 minutes)</p> : <Outline result={result} />
                 }
                 </>
             )
