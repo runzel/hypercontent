@@ -24,6 +24,13 @@ from .serp_analysis import (
     RelatedSearchAnalyzer,
     SpaceSerpAPI
 )
+from .seo_toolkit import (
+    SEOMetaAnalyzer,
+    KeywordAnalyzer,
+    ContentSummarizer,
+    TechnicalSEOAnalyzer,
+    analyze_competitor_keywords
+)
 
 
 
@@ -37,6 +44,12 @@ spacy_analyzer = SpacySerpAnalyzer()
 heading_scorer = HeadingScorer()
 related_search_analyzer = RelatedSearchAnalyzer()
 spaceserp_client = SpaceSerpAPI(api_key=SPACESERP_API_KEY)
+
+# Initialize SEO toolkit
+seo_meta_analyzer = SEOMetaAnalyzer()
+keyword_analyzer = KeywordAnalyzer()
+content_summarizer = ContentSummarizer()
+technical_seo_analyzer = TechnicalSEOAnalyzer()
 
 app = FastAPI()
 
@@ -490,4 +503,338 @@ async def spaceserp_search(search_data: dict):
     return {
         "status": "success",
         "data": result
+    }
+
+
+# ========================================
+# SEO TOOLKIT ENDPOINTS
+# ========================================
+
+@app.post('/seo/analyze-page')
+async def seo_analyze_page(data: dict):
+    """
+    Comprehensive on-page SEO analysis
+
+    Example body:
+    {
+        "url": "https://example.com/page"
+    }
+    """
+    url = data.get('url', '')
+
+    if not url:
+        return {
+            "status": "error",
+            "message": "URL is required"
+        }
+
+    result = seo_meta_analyzer.analyze_page(url)
+
+    if 'error' in result:
+        return {
+            "status": "error",
+            "message": result['error']
+        }
+
+    return {
+        "status": "success",
+        "data": result
+    }
+
+
+@app.post('/seo/keyword-density')
+async def seo_keyword_density(data: dict):
+    """
+    Analyze keyword density for target keywords
+
+    Example body:
+    {
+        "text": "Your content text here...",
+        "keywords": ["content marketing", "SEO", "digital marketing"]
+    }
+    """
+    text = data.get('text', '')
+    keywords = data.get('keywords', [])
+
+    if not text or not keywords:
+        return {
+            "status": "error",
+            "message": "Both text and keywords are required"
+        }
+
+    result = keyword_analyzer.analyze_keyword_density(text, keywords)
+
+    return {
+        "status": "success",
+        "data": result
+    }
+
+
+@app.post('/seo/extract-keywords')
+async def seo_extract_keywords(data: dict):
+    """
+    Extract keywords using TF-IDF analysis
+
+    Example body:
+    {
+        "documents": ["text 1", "text 2", "text 3"],
+        "max_features": 50
+    }
+    """
+    documents = data.get('documents', [])
+    max_features = data.get('max_features', 50)
+
+    if not documents:
+        return {
+            "status": "error",
+            "message": "Documents are required"
+        }
+
+    df = keyword_analyzer.extract_tfidf_keywords(documents, max_features)
+
+    return {
+        "status": "success",
+        "data": df.to_dict('records') if not df.empty else []
+    }
+
+
+@app.post('/seo/cluster-keywords')
+async def seo_cluster_keywords(data: dict):
+    """
+    Cluster keywords by semantic similarity
+
+    Example body:
+    {
+        "keywords": ["keyword 1", "keyword 2", ...],
+        "n_clusters": 5
+    }
+    """
+    keywords = data.get('keywords', [])
+    n_clusters = data.get('n_clusters', 5)
+
+    if not keywords:
+        return {
+            "status": "error",
+            "message": "Keywords are required"
+        }
+
+    result = keyword_analyzer.cluster_keywords(keywords, n_clusters)
+
+    if 'error' in result:
+        return {
+            "status": "error",
+            "message": result['error']
+        }
+
+    return {
+        "status": "success",
+        "data": result
+    }
+
+
+@app.post('/seo/generate-meta-description')
+async def seo_generate_meta_description(data: dict):
+    """
+    Generate SEO-friendly meta description from content
+
+    Example body:
+    {
+        "text": "Your long content text...",
+        "max_length": 155
+    }
+    """
+    text = data.get('text', '')
+    max_length = data.get('max_length', 155)
+
+    if not text:
+        return {
+            "status": "error",
+            "message": "Text is required"
+        }
+
+    meta_description = content_summarizer.generate_meta_description(text, max_length)
+
+    return {
+        "status": "success",
+        "data": {
+            "meta_description": meta_description,
+            "length": len(meta_description),
+            "optimal": 120 <= len(meta_description) <= 160
+        }
+    }
+
+
+@app.post('/seo/summarize-content')
+async def seo_summarize_content(data: dict):
+    """
+    Summarize content for various purposes
+
+    Example body:
+    {
+        "text": "Your long content...",
+        "sentence_count": 5
+    }
+    """
+    text = data.get('text', '')
+    sentence_count = data.get('sentence_count', 5)
+
+    if not text:
+        return {
+            "status": "error",
+            "message": "Text is required"
+        }
+
+    summary = content_summarizer.summarize_content(text, sentence_count)
+
+    return {
+        "status": "success",
+        "data": {
+            "summary": summary,
+            "original_length": len(text.split()),
+            "summary_length": len(summary.split())
+        }
+    }
+
+
+@app.get('/seo/robots-txt/{domain:path}')
+async def seo_analyze_robots(domain: str):
+    """
+    Analyze robots.txt file
+
+    Example: /seo/robots-txt/example.com
+    """
+    result = technical_seo_analyzer.analyze_robots_txt(domain)
+
+    return {
+        "status": "success",
+        "data": result
+    }
+
+
+@app.post('/seo/analyze-sitemap')
+async def seo_analyze_sitemap(data: dict):
+    """
+    Analyze XML sitemap
+
+    Example body:
+    {
+        "sitemap_url": "https://example.com/sitemap.xml"
+    }
+    """
+    sitemap_url = data.get('sitemap_url', '')
+
+    if not sitemap_url:
+        return {
+            "status": "error",
+            "message": "Sitemap URL is required"
+        }
+
+    result = technical_seo_analyzer.analyze_sitemap(sitemap_url)
+
+    if 'error' in result:
+        return {
+            "status": "error",
+            "message": result['error']
+        }
+
+    return {
+        "status": "success",
+        "data": result
+    }
+
+
+@app.post('/seo/competitor-analysis')
+async def seo_competitor_analysis(data: dict):
+    """
+    Analyze and compare keywords across competitor pages
+
+    Example body:
+    {
+        "competitor_urls": [
+            "https://competitor1.com/page",
+            "https://competitor2.com/page"
+        ]
+    }
+    """
+    competitor_urls = data.get('competitor_urls', [])
+
+    if not competitor_urls:
+        return {
+            "status": "error",
+            "message": "Competitor URLs are required"
+        }
+
+    result = analyze_competitor_keywords(competitor_urls)
+
+    return {
+        "status": "success",
+        "data": result
+    }
+
+
+@app.post('/seo/extract-ngrams')
+async def seo_extract_ngrams(data: dict):
+    """
+    Extract n-grams from text
+
+    Example body:
+    {
+        "text": "Your content text...",
+        "n": 2,
+        "top_n": 20
+    }
+    """
+    text = data.get('text', '')
+    n = data.get('n', 2)
+    top_n = data.get('top_n', 20)
+
+    if not text:
+        return {
+            "status": "error",
+            "message": "Text is required"
+        }
+
+    ngrams = keyword_analyzer.extract_ngrams(text, n, top_n)
+
+    return {
+        "status": "success",
+        "data": {
+            "ngram_type": f"{n}-gram",
+            "ngrams": [{"phrase": phrase, "frequency": freq} for phrase, freq in ngrams]
+        }
+    }
+
+
+@app.post('/seo/batch-analyze')
+async def seo_batch_analyze(data: dict):
+    """
+    Perform batch SEO analysis on multiple URLs
+
+    Example body:
+    {
+        "urls": ["https://example.com/page1", "https://example.com/page2"],
+        "analyses": ["meta", "technical", "content"]
+    }
+    """
+    urls = data.get('urls', [])
+    analyses = data.get('analyses', ['meta', 'technical', 'content'])
+
+    if not urls:
+        return {
+            "status": "error",
+            "message": "URLs are required"
+        }
+
+    results = {}
+
+    for url in urls:
+        page_result = seo_meta_analyzer.analyze_page(url)
+        results[url] = page_result
+
+    return {
+        "status": "success",
+        "data": {
+            "total_urls": len(urls),
+            "results": results
+        }
     }
