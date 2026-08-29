@@ -1,1 +1,79 @@
 SEO
+## Tech
+
+### Backend 
+`backend-crt` is a docker setup for:
+- `fastApi` at `src` for main logic
+- `Golang` at `go-app dir` for scraping helper // current free alt to prevent getting blocked
+- `Postgre` as database
+
+### Frontend
+`frontend-crt` is manual `nextjs` installation
+
+### Scrape API (SerpAPI)
+Scraping Google search result on our own will require a lot of time to prevent us from getting blocked and getting the proper structure. That's why we're using simple solution from SerpApi.
+
+### library used
+There are many libraries used in this project, which is not possible to mention one by one.
+
+- [NLTK](https://www.nltk.org/)
+- [Newspaper](https://newspaper.readthedocs.io/en/latest/)
+- [Beautifulsoup](https://pypi.org/project/beautifulsoup4/)
+- [GoColly](https://github.com/gocolly/colly)
+
+## Setup env file
+
+- Create new empty `.env` file at `/backend-crt/src` folder
+- Get your `API_KEY` from serpapi.com
+- Paste your Serp api key in `.env` file at `backend-crt`
+```
+SERPAPI_KEY=$here_is_your_api_key
+```
+
+## Run the project
+
+Make sure docker app is open
+
+1. run backend (API)
+```
+cd backend-crt && docker-compose up -d --build
+```
+
+2. Setup Database (1 time only)
+
+Cd into src
+```
+cd backend-crt/src
+```
+
+Activating a virtual env (setup if not yet)
+```
+source env/bin/activate
+```
+
+Run migration
+```
+python db/models.py
+```
+
+3. Run Frontend (API)
+- Not inside python virtual env
+- Now from root folder (another terminal or just go back). 
+
+
+```
+cd frontend-crt && yarn dev
+```
+
+Project is available at http://localhost:3000
+
+
+## TODO
+- Add visual screenshot
+- Add sample compare to other research tool
+- add proper doc/landing page
+- Add short video
+
+## Potential Issue / improvement
+- Remove code as part of word frequency: Ignore content between triple backtick
+- User rotating-proxy to bypass individual web scraping (Find free proxy as a start)
